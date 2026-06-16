@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz de Matemática - 9º Ano</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f3f4f6;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+        }
+        h2 { text-align: center; color: #1f2937; margin-top: 0; }
+        .hidden { display: none !important; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #4b5563; }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover { opacity: 0.9; }
+        .feedback {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .correct { background-color: #dcfce7; color: var(--success); }
+        .wrong { background-color: #fee2e2; color: var(--danger); }
+        .progress { text-align: right; font-size: 14px; color: #6b7280; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div id="screen-login">
+            <h2>Matemática • 9º Ano</h2>
+            <p style="text-align: center; color: #6b7280;">Prof. Natanael Igor</p>
+            <hr>
+            <div class="form-group">
+                <label for="student-name">Nome Completo:</label>
+                <input type="text" id="student-name" placeholder="Digite seu nome">
+            </div>
+            <div class="form-group">
+                <label for="student-class">Sua Turma:</label>
+                <select id="student-class">
+                    <option value="">Selecione...</option>
+                    <option value="9º1">9º ano 1</option>
+                    <option value="9º2">9º ano 2</option>
+                    <option value="9º3">9º ano 3</option>
+                </select>
+            </div>
+            <button onclick="startQuiz()">Iniciar Desafio 🌡️</button>
+        </div>
+
+        <div id="screen-quiz" class="hidden">
+            <div class="progress">Questão <span id="current-q">1</span> de 10</div>
+            <h3 id="question-text">Carregando pergunta...</h3>
+            <div class="form-group">
+                <input type="number" step="any" id="answer-input" placeholder="Digite apenas números">
+            </div>
+            <button id="btn-action" onclick="checkAnswer()">Verificar Resposta</button>
+            <div id="feedback-box" class="feedback hidden"></div>
+        </div>
+
+        <div id="screen-result" class="hidden">
+            <h2>Desafio Concluído!</h2>
+            <p style="text-align: center; font-size: 18px;" id="final-score">Você acertou X de 10.</p>
+            <p style="text-align: center; font-weight: bold;" id="final-msg"></p>
+            <p style="text-align: center; color: #16a34a; font-size: 14px;">Seus dados foram salvos com sucesso!</p>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO DO SUPABASE (Atualizado com suas credenciais)
+        const SUPABASE_URL = "https://gfzbgwbzeilmrbxfoshi.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_H3xrwlGAp3Q0UUokvwWQLA_DEdBWjoU";
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // BANCO DE EXERCÍCIOS
+        const questions = [
+            { text: "O ponto de ebulição da água pura é de 100°C. Qual é esse valor na escala Kelvin?", ans: 373 },
+            { text: "Uma pessoa está com febre e sua temperatura corporal atinge 39°C. Quanto vale em Fahrenheit?", ans: 102.2 },
+            { text: "Em uma noite fria, os termômetros marcaram 5°C. Converta esse valor para a escala Kelvin.", ans: 278 },
+            { text: "Um bolo deve ser assado a uma temperatura de 180°C. Qual deve ser o ajuste do forno em Fahrenheit?", ans: 356 },
+            { text: "O zero absoluto vale 0 K. Quanto vale esse limite na escala Celsius?", ans: -273 },
+            { text: "Uma receita pede para pré-aquecer o forno a 410°F. Qual é o valor equivalente em Celsius?", ans: 210 },
+            { text: "Um gás em laboratório está armazenado a 313 K. Qual é a temperatura em graus Celsius?", ans: 40 },
+            { text: "Em Nova York, um dia de verão registrou 95°F. Siga o método do vídeo: converta primeiro para Celsius e depois descubra o valor em Kelvin.", ans: 308 },
+            { text: "O nitrogênio líquido é mantido a 77 K. Qual é o equivalente dessa temperatura na escala Fahrenheit?", ans: -320.8 },
+            { text: "Qual é a temperatura específica onde o valor numérico em Celsius é igual ao Fahrenheit? (Lembre do Desafio Final)", ans: -40 }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let studentData = { name: "", class: "" };
+
+        function startQuiz() {
+            const nameInput = document.getElementById("student-name").value.trim();
+            const classInput = document.getElementById("student-class").value;
+
+            if (!nameInput || !classInput) {
+                alert("Por favor, preencha seu nome e selecione sua turma.");
+                return;
+            }
+
+            studentData.name = nameInput;
+            studentData.class = classInput;
+
+            document.getElementById("screen-login").classList.add("hidden");
+            document.getElementById("screen-quiz").classList.remove("hidden");
+            showQuestion();
+        }
+
+        function showQuestion() {
+            document.getElementById("feedback-box").classList.add("hidden");
+            document.getElementById("answer-input").value = "";
+            document.getElementById("answer-input").disabled = false;
+            
+            document.getElementById("current-q").innerText = currentQuestionIndex + 1;
+            document.getElementById("question-text").innerText = questions[currentQuestionIndex].text;
+            
+            const btn = document.getElementById("btn-action");
+            btn.innerText = "Verificar Resposta";
+            btn.onclick = checkAnswer;
+        }
+
+        function checkAnswer() {
+            const studentAns = parseFloat(document.getElementById("answer-input").value);
+            if (isNaN(studentAns)) {
+                alert("Por favor, digite um número antes de verificar.");
+                return;
+            }
+
+            const correctAns = questions[currentQuestionIndex].ans;
+            const feedbackBox = document.getElementById("feedback-box");
+            
+            document.getElementById("answer-input").disabled = true;
+
+            if (studentAns === correctAns) {
+                feedbackBox.className = "feedback correct";
+                feedbackBox.innerText = "🟢 Resposta Correta! Muito bem.";
+                score++;
+            } else {
+                feedbackBox.className = "feedback wrong";
+                feedbackBox.innerText = `🔴 Quase lá! A resposta correta é ${correctAns}.`;
+            }
+            feedbackBox.classList.remove("hidden");
+
+            const btn = document.getElementById("btn-action");
+            btn.innerText = "Próxima Questão";
+            btn.onclick = nextQuestion;
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questions.length) {
+                showQuestion();
+            } else {
+                finishQuiz();
+            }
+        }
+
+        async function finishQuiz() {
+            document.getElementById("screen-quiz").classList.add("hidden");
+            document.getElementById("screen-result").classList.remove("hidden");
+
+            document.getElementById("final-score").innerText = `Você acertou ${score} de 10 questões.`;
+            
+            let msg = "";
+            if (score === 10) msg = "🥇 Incrível! Excelente domínio do conteúdo!";
+            else if (score >= 7) msg = "🥈 Muito bom! Falta bem pouco para o topo.";
+            else msg = "🥉 Bom treino! Vale a pena revisar as fórmulas.";
+            
+            document.getElementById("final-msg").innerText = msg;
+
+            // SALVAR NO SUPABASE
+            try {
+                const { data, error } = await supabase
+                    .from('resultados_quiz')
+                    .insert([
+                        { nome: studentData.name, turma: studentData.class, pontuacao: score }
+                    ]);
+                
+                if (error) throw error;
+                console.log("Dados salvos!");
+            } catch (err) {
+                console.error("Erro ao salvar dados no Supabase:", err.message);
+                alert("Ocorreu um erro ao salvar sua nota, mas seu teste foi concluído.");
+            }
+        }
+    </script>
+</body>
+</html>
